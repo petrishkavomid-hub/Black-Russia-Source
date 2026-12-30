@@ -46,10 +46,11 @@ jobs:
 
       - name: Build Native C++ Libraries (NDK)
         run: |
+          cp -r "Jni source" /tmp/jni_build
           NDK_DIR="$ANDROID_HOME/ndk/21.4.7075529"
-          "$NDK_DIR/ndk-build" -C "Jni source/jni" -j$(nproc)
+          "$NDK_DIR/ndk-build" -C /tmp/jni_build/jni -j$(nproc)
           mkdir -p app/src/main/jniLibs
-          cp -r "Jni source/libs/"* app/src/main/jniLibs/
+          cp -r /tmp/jni_build/libs/* app/src/main/jniLibs/
 
       - name: Build Client APK
         run: |
