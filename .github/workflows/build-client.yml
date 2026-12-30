@@ -42,7 +42,7 @@ jobs:
           EOF
           AAPT2=$(find "$ANDROID_HOME/build-tools" -name "aapt2" | sort -V | tail -n 1)
           AJAR=$(find "$ANDROID_HOME/platforms" -name "android.jar" | sort -V | tail -n 1)
-          "$AAPT2" link --manifest unpacked/AndroidManifest.xml -I "$AJAR" -o compiled_manifest.apk
+          "$AAPT2" link --manifest unpacked/AndroidManifest.xml -I raw.apk -I "$AJAR" -o compiled_manifest.apk
           unzip -p compiled_manifest.apk AndroidManifest.xml > AndroidManifest.xml
           cp raw.apk unsigned.apk
           zip -d unsigned.apk "META-INF/*"
@@ -59,3 +59,4 @@ jobs:
           files: severnaya-client.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
