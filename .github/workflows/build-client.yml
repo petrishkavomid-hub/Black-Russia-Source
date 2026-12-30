@@ -23,16 +23,13 @@ jobs:
       - name: Inject Severnaya Launcher UI and Gradle
         working-directory: game
         run: |
-          mkdir -p app/src/main/assets/www app/src/main/java/com/byparad1st/launcher/activity app/src/main/res/values
+          mkdir -p app/src/main/assets/www app/src/main/java/com/byparad1st/launcher/activity app/src/main/res/values app/src/main/res/drawable
           cp -r ../ui/www/* app/src/main/assets/www/
           ICON_FILE=$(find ../ui -name "app_icon_new.png" | head -n 1)
           if [ -n "$ICON_FILE" ]; then
-            rm -rf app/src/main/res/mipmap-anydpi-v26
-            for d in app/src/main/res/mipmap-*; do
-              cp "$ICON_FILE" "$d/ic_launcher.png"
-              cp "$ICON_FILE" "$d/ic_launcher_round.png"
-            done
-            cp "$ICON_FILE" app/src/main/res/drawable/ic_launcher.png || true
+            find app/src/main/res -name "ic_launcher*.xml" -delete || true
+            find app/src/main/res -name "ic_launcher*.png" -exec cp "$ICON_FILE" {} \; || true
+            cp "$ICON_FILE" app/src/main/res/drawable/ic_launcher.png
           fi
           rm -rf app/src/main/java/com/Parad1st/launcher/activity/*
           rm -rf app/src/main/java/com/Parad1st/launcher/adapter/*
