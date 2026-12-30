@@ -46,7 +46,7 @@ jobs:
           unzip -p compiled_manifest.apk AndroidManifest.xml > AndroidManifest.xml
           cp raw.apk unsigned.apk
           zip -d unsigned.apk "META-INF/*"
-          zip -u unsigned.apk AndroidManifest.xml
+          zip -0 -u unsigned.apk AndroidManifest.xml
           keytool -genkeypair -v -keystore /tmp/client.keystore -alias severnaya -keyalg RSA -keysize 2048 -validity 10000 -storepass severnaya2027 -keypass severnaya2027 -dname "CN=SevernayaRussia,O=Severnaya,C=RU"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -name "zipalign" | sort -V | tail -n 1)
@@ -59,4 +59,3 @@ jobs:
           files: severnaya-client.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
