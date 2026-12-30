@@ -25,36 +25,25 @@ jobs:
         run: |
           mkdir -p app/src/main/assets/www app/src/main/java/com/byparad1st/launcher/activity app/src/main/res/values app/src/main/res/drawable app/src/main/res/mipmap-xxxhdpi
           cp -r ../ui/www/* app/src/main/assets/www/
-          echo "=== CHECKING NATIVE PATHS ==="
-          find app -name "libsamp.so" -exec strings {} \; | grep -E "BlackRussia|Android/data|settings\.ini" | head -n 20 || true
           NS_A=$(echo "aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk" | base64 -d)
           NS_T=$(echo "aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vdG9vbHM=" | base64 -d)
-          ICON_FILE=$(find ../ui -name "app_icon_new.png" | head -n 1)
+          ICON_FILE=$(find ../ui -name "app_icon_winter.png" | head -n 1)
+          if [ -z "$ICON_FILE" ]; then ICON_FILE=$(find ../ui -name "app_icon_new.png" | head -n 1); fi
           if [ -n "$ICON_FILE" ]; then
             sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil
             rm -rf app/src/main/res/mipmap-*
             mkdir -p app/src/main/res/mipmap-xxxhdpi app/src/main/res/mipmap-anydpi-v26
             find app/src/main/res -name "ic_launcher*.xml" -delete || true
-            find app/src/main/res \( -name "ic_launcher*.png" -o -name "adtlogo*.png" -o -name "logo*.png" \) -exec cp "$ICON_FILE" {} \; || true
             python3 -c '
           from PIL import Image
-          im = Image.open("'"$ICON_FILE"'").convert("RGBA")
-          px = im.load()
-          for y in range(im.height):
-              for x in range(im.width):
-                  r, g, b, a = px[x, y]
-                  if a < 128 or (r > 215 and g > 215 and b > 215):
-                      px[x, y] = (0, 0, 0, 255)
-          bg = Image.new("RGBA", (512, 512), (0, 0, 0, 255))
-          fg = im.resize((360, 360), Image.LANCZOS)
-          bg.paste(fg, (76, 76), fg)
-          out = bg.convert("RGB")
-          out.save("app/src/main/res/mipmap-xxxhdpi/ic_launcher.png")
-          out.save("app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png")
-          out.save("app/src/main/res/drawable/ic_launcher.png")
-          out.save("app/src/main/res/drawable/ic_launcher_fg.png")
+          im = Image.open("'"$ICON_FILE"'").convert("RGB").resize((512, 512), Image.LANCZOS)
+          im.save("app/src/main/res/mipmap-xxxhdpi/ic_launcher.png")
+          im.save("app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png")
+          im.save("app/src/main/res/drawable/ic_launcher.png")
+          im.save("app/src/main/res/drawable/ic_launcher_fg.png")
           '
-            printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<resources><color name="ic_launcher_bg">#000000</color></resources>' > app/src/main/res/values/ic_bg.xml
+            find app/src/main/res \( -name "adtlogo*.png" -o -name "logo*.png" \) -exec cp app/src/main/res/drawable/ic_launcher.png {} \; || true
+            printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<resources><color name="ic_launcher_bg">#08101c</color></resources>' > app/src/main/res/values/ic_bg.xml
             printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' "<adaptive-icon xmlns:android=\"$NS_A\">" '    <background android:drawable="@color/ic_launcher_bg"/>' '    <foreground android:drawable="@drawable/ic_launcher_fg"/>' '</adaptive-icon>' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
             cp app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
           fi
@@ -71,10 +60,9 @@ jobs:
           sed -i "s|NS_TOOLS|$NS_T|g" app/src/main/AndroidManifest.xml
           sed -i 's/android:logo="@drawable\/adtlogo"//g' app/src/main/AndroidManifest.xml
           sed -i 's/<application/<application android:extractNativeLibs="true"/g' app/src/main/AndroidManifest.xml
-          sed -i 's/@style\/Theme.AppCompat.Light.NoActionBar.FullScreen/@android:style\/Theme.NoTitleBar.Fullscreen/g' app/src/main/AndroidManifest.xml
           sed -i 's/com.byparad1st.game.core.GTASA"/com.byparad1st.game.core.GTASA" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden" android:hardwareAccelerated="false"/g' app/src/main/AndroidManifest.xml
           printf '%s\n' "apply plugin: 'com.android.application'" "android {" "    compileSdkVersion 33" "    buildToolsVersion '33.0.2'" "    defaultConfig {" "        minSdk 21" "        targetSdkVersion 28" "        applicationId 'com.byparad1st.game'" "        versionName '1.0.8'" "        versionCode 18" "        vectorDrawables.useSupportLibrary = true" "        multiDexEnabled = true" "        ndk { abiFilters 'armeabi-v7a' }" "    }" "    lintOptions { checkReleaseBuilds false; abortOnError false }" "}" "repositories { google(); mavenCentral(); maven { url 'https://jitpack.io' } }" "dependencies {" "    implementation fileTree(dir: 'libs', include: ['*.jar'])" "    implementation 'androidx.appcompat:appcompat:1.4.2'" "    implementation 'com.google.android.material:material:1.6.1'" "    implementation 'org.ini4j:ini4j:0.5.4'" "    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'" "    implementation 'com.github.skydoves:colorpickerpreference:2.0.4'" "    implementation 'com.github.Triggertrap:SeekArc:v1.1'" "    implementation 'com.akexorcist:round-corner-progress-bar:2.1.2'" "    implementation 'com.makeramen:roundedimageview:2.3.0'" "    implementation 'com.github.bumptech.glide:glide:4.13.0'" "    annotationProcessor 'com.github.bumptech.glide:compiler:4.13.0'" "    implementation 'com.squareup.retrofit2:converter-gson:2.1.0'" "    implementation 'com.github.pedromassango:doubleClick:v1.1'" "}" > app/build.gradle
-          printf '%s\n' 'package com.byparad1st.launcher.activity;' 'import android.content.*;import android.net.Uri;import android.os.*;import android.provider.Settings;import android.webkit.*;import android.widget.Toast;import androidx.appcompat.app.AppCompatActivity;import com.byparad1st.game.core.GTASA;import java.io.*;' 'public class MainActivity extends AppCompatActivity {' '@Override protected void onCreate(Bundle s){super.onCreate(s);WebView w=new WebView(this);WebSettings ws=w.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(true);ws.setAllowFileAccessFromFileURLs(true);w.setWebViewClient(new WebViewClient());' 'w.addJavascriptInterface(new Object(){@JavascriptInterface public void prepareCacheAndPlay(String n){runOnUiThread(()->{try{if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager()){startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:"+getPackageName())));Toast.makeText(MainActivity.this,"Разреши доступ к файлам",Toast.LENGTH_LONG).show();return;}File d=new File(Environment.getExternalStorageDirectory(),"BlackRussia/SAMP");d.mkdirs();FileOutputStream f=new FileOutputStream(new File(d,"settings.ini"));f.write(("[client]\nname = "+n+"\nhost = 5.182.4.101\nport = 3165\n").getBytes("UTF-8"));f.close();w.evaluateJavascript("if(window.onCacheReady)window.onCacheReady();",null);}catch(Exception e){Toast.makeText(MainActivity.this,"Ошибка: "+e.getMessage(),Toast.LENGTH_LONG).show();}});}@JavascriptInterface public void startIntegrated3D(String n){runOnUiThread(()->{try{Runtime.getRuntime().exec("logcat -c");Runtime.getRuntime().exec("logcat -f /storage/emulated/0/BlackRussia/SAMP/last_log.txt");}catch(Exception ignored){}Intent i=new Intent(MainActivity.this,GTASA.class);i.putExtra("nickname",n);startActivity(i);});}},"SevernayaBridge");' 'setContentView(w);w.loadUrl("file:///android_asset/www/index.html");}}' > app/src/main/java/com/byparad1st/launcher/activity/MainActivity.java
+          printf '%s\n' 'package com.byparad1st.launcher.activity;' 'import android.content.*;import android.net.Uri;import android.os.*;import android.provider.Settings;import android.webkit.*;import android.widget.Toast;import androidx.appcompat.app.AppCompatActivity;import com.byparad1st.game.core.GTASA;import java.io.*;' 'public class MainActivity extends AppCompatActivity {' 'private void copyDir(File src,File dst)throws IOException{if(src.isDirectory()){if(!dst.exists())dst.mkdirs();String[] c=src.list();if(c!=null)for(String s:c)copyDir(new File(src,s),new File(dst,s));}else{if(dst.exists()&&dst.length()==src.length())return;InputStream in=new FileInputStream(src);OutputStream out=new FileOutputStream(dst);byte[] b=new byte[65536];int l;while((l=in.read(b))>0)out.write(b,0,l);in.close();out.close();}}' '@Override protected void onCreate(Bundle s){super.onCreate(s);WebView w=new WebView(this);WebSettings ws=w.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(true);ws.setAllowFileAccessFromFileURLs(true);w.setWebViewClient(new WebViewClient());' 'w.addJavascriptInterface(new Object(){@JavascriptInterface public void prepareCacheAndPlay(String n){new Thread(()->{try{if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager()){runOnUiThread(()->{startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:"+getPackageName())));Toast.makeText(MainActivity.this,"Разреши доступ к файлам",Toast.LENGTH_LONG).show();});return;}File src=new File(Environment.getExternalStorageDirectory(),"BlackRussia");File dst=getExternalFilesDir(null);if(src.exists()&&dst!=null)copyDir(src,dst);File d=new File(dst,"SAMP");d.mkdirs();FileOutputStream f=new FileOutputStream(new File(d,"settings.ini"));f.write(("[client]\nname = "+n+"\nhost = 5.182.4.101\nport = 3165\n").getBytes("UTF-8"));f.close();runOnUiThread(()->w.evaluateJavascript("if(window.onCacheReady)window.onCacheReady();",null));}catch(Exception e){runOnUiThread(()->Toast.makeText(MainActivity.this,"Ошибка: "+e.getMessage(),Toast.LENGTH_LONG).show());}}).start();}@JavascriptInterface public void startIntegrated3D(String n){runOnUiThread(()->{Intent i=new Intent(MainActivity.this,GTASA.class);i.putExtra("nickname",n);startActivity(i);});}},"SevernayaBridge");' 'setContentView(w);w.loadUrl("file:///android_asset/www/index.html");}}' > app/src/main/java/com/byparad1st/launcher/activity/MainActivity.java
       - name: Build and Sign Unified APK
         working-directory: game
         run: |
@@ -84,7 +72,7 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -name "zipalign" | sort -V | tail -n 1)
           RAW_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          "$ZIPALIGN" -p -f 4 "$RAW_APK" aligned.apk
+          "$ZIPALIGN" -f 4 "$RAW_APK" aligned.apk
           "$APKSIGNER" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks /tmp/severnaya.keystore --ks-pass pass:severnaya2027 --out ../SevernayaRussia.apk aligned.apk
       - uses: softprops/action-gh-release@v2
         with:
