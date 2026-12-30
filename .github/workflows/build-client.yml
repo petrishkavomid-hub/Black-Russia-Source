@@ -30,7 +30,7 @@ jobs:
       - name: Patch Binary Libs, Package and Gradle
         run: |
           python3 - << 'EOF'
-          import os, shutil, struct
+          import os, struct, re
 
           os.makedirs("app/src/main/jniLibs/armeabi-v7a", exist_ok=True)
           for fn in os.listdir("Jni source/libs/armeabi-v7a"):
@@ -41,12 +41,10 @@ jobs:
               new_ip = b"5.182.4.101\x00"
               if old_ip in data:
                   data = data.replace(old_ip, new_ip)
-                  print("Patched IP in", fn)
               old_port = struct.pack("<H", 2369)
               new_port = struct.pack("<H", 3165)
               if old_port in data:
                   data = data.replace(old_port, new_port)
-                  print("Patched port 2369->3165 in", fn)
               open(dst, "wb").write(data)
 
           g = "app/build.gradle"
@@ -55,6 +53,7 @@ jobs:
           gtxt = gtxt.replace("apply plugin: 'com.google.gms.google-services'", "//google-services")
           gtxt = gtxt.replace("apply plugin:\n    'com.google.firebase.crashlytics'", "//crashlytics")
           gtxt = gtxt.replace("apply plugin: 'com.google.firebase.crashlytics'", "//crashlytics")
+          gtxt = re.sub(r".*autoimageslider.*\n?", "", gtxt)
           open(g, "w", encoding="utf-8").write(gtxt)
           EOF
 
