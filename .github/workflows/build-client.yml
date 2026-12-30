@@ -27,7 +27,7 @@ jobs:
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;30.0.1" "platforms;android-30"
 
-      - name: Patch Binary Libs and Inspect Gradle
+      - name: Patch Binary Libs, Manifest and Gradle
         run: |
           python3 - << 'EOF'
           import os, struct, re
@@ -47,21 +47,28 @@ jobs:
 
           g = "app/build.gradle"
           gtxt = open(g, "r", encoding="utf-8", errors="ignore").read()
-          gtxt = gtxt.replace("com.parad1stgames.game", "com.severnaya.game")
+          gtxt = re.sub(r'applicationId\s+["\'][^"\']+["\']', 'applicationId "com.severnaya.game"', gtxt)
           gtxt = gtxt.replace("apply plugin: 'com.google.gms.google-services'", "//google-services")
           gtxt = gtxt.replace("apply plugin:\n    'com.google.firebase.crashlytics'", "//crashlytics")
           gtxt = gtxt.replace("apply plugin: 'com.google.firebase.crashlytics'", "//crashlytics")
           gtxt = re.sub(r".*autoimageslider.*\n?", "", gtxt)
           open(g, "w", encoding="utf-8").write(gtxt)
-          print("=== BUILD.GRADLE ===")
-          print(gtxt)
+
+          for root, _, files in os.walk("app/src/main"):
+              for fn in files:
+                  if fn.endswith(".xml"):
+                      fp = os.path.join(root, fn)
+                      xt = open(fp, "r", encoding="utf-8", errors="ignore").read()
+                      xt = xt.replace("LUX RUSSIA", "Северная Россия").replace("BLACK RUSSIA", "Северная Россия")
+                      if fn == "AndroidManifest.xml":
+                          xt = re.sub(r'(<(?:activity|service|receiver)\b(?![^>]*android:exported=)[^>]*)(>)', r'\1 android:exported="true"\2', xt)
+                      open(fp, "w", encoding="utf-8").write(xt)
           EOF
 
       - name: Build Client APK
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --continue 2>&1 | tee build.log
-          grep -E "error:|FAILED|What went wrong" -A 5 build.log || true
           test -n "$(find app/build/outputs/apk -name '*.apk')"
 
       - name: Publish Client APK to Release
