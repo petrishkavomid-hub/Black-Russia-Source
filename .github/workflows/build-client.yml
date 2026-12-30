@@ -47,6 +47,7 @@ jobs:
       - name: Build Native C++ Libraries (NDK)
         run: |
           cp -r "Jni source" /tmp/jni_build
+          rm -rf /tmp/jni_build/obj /tmp/jni_build/libs
           NDK_DIR="$ANDROID_HOME/ndk/16.1.4479499"
           "$NDK_DIR/ndk-build" -C /tmp/jni_build/jni -j$(nproc)
           mkdir -p app/src/main/jniLibs
