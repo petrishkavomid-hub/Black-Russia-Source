@@ -26,18 +26,14 @@ jobs:
           mkdir -p app/src/main/assets/www app/src/main/java/com/byparad1st/launcher/activity app/src/main/res/values
           cp -r ../ui/www/* app/src/main/assets/www/
           cp ../ui/app_icon_new.png app/src/main/res/drawable/ic_launcher.png || true
-          rm -rf app/src/main/java/com/Parad1st/launcher/*
-          git checkout -- app/src/main/java/com/Parad1st/launcher/other/ || true
+          rm -rf app/src/main/java/com/Parad1st/launcher/activity/*
+          rm -rf app/src/main/java/com/Parad1st/launcher/adapter/*
+          rm -rf app/src/main/java/com/Parad1st/launcher/fragment/*
           rm -f app/src/main/java/com/Parad1st/launcher/other/UnZipCallback.java
-          JBL_PKG=$(find app/src/main/java -name "JblModels.java" -exec head -n 1 {} \; | sed 's/package //;s/;//' | tr -d '\r')
-          printf '%s\n' 'package com.byparad1st.launcher.other;' "import ${JBL_PKG}.JblModels;" 'import java.util.List;' 'import retrofit2.Call;' 'import retrofit2.http.GET;' 'public interface Interface {' '    @GET("jbl.json")' '    Call<List<JblModels>> getMusic();' '}' > app/src/main/java/com/Parad1st/launcher/other/Interface.java
           grep -rlE "SliderView|CircleProgressBar|MKLoader" app/src/main/res/layout/ | xargs -r rm -f
           printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<resources>' '    <declare-styleable name="MaskedEditText">' '        <attr name="mask" format="string" />' '        <attr name="allowed_chars" format="string" />' '        <attr name="denied_chars" format="string" />' '        <attr name="char_representation" format="string" />' '        <attr name="keep_hint" format="boolean" />' '    </declare-styleable>' '</resources>' > app/src/main/res/values/attrs_masked.xml
-          sed -i '/com.byparad1st.launcher.Registration/d' app/src/main/java/com/Parad1st/game/gui/parad1streg/regandlogin.java
           sed -i '/com.google.firebase.crashlytics/d' app/src/main/java/com/Parad1st/game/gui/Keyboard.java
           sed -i 's/HelpFormatter.DEFAULT_LONG_OPT_SEPARATOR/"--"/g' app/src/main/java/com/Parad1st/game/gui/Keyboard.java
-          CS_FILE=$(find app/src/main/java -name "ChooseServer.java" | head -n 1)
-          if [ -n "$CS_FILE" ]; then PKG=$(head -n 1 "$CS_FILE"); printf '%s\n' "$PKG" "import android.app.Activity;" "public class ChooseServer { public ChooseServer(Activity a) {} public void show() {} public void hide() {} }" > "$CS_FILE"; fi
           sed -i 's/jcenter()/mavenCentral()/g' build.gradle
           NS_A=$(echo "aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk" | base64 -d)
           NS_T=$(echo "aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vdG9vbHM=" | base64 -d)
