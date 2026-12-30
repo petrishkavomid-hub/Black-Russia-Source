@@ -22,20 +22,32 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Install NDK r16b and System Libs
+      - name: Install Build Tools 30
         run: |
-          sudo ln -s /usr/lib/x86_64-linux-gnu/libncurses.so.6 /usr/lib/x86_64-linux-gnu/libncurses.so.5 || true
-          sudo ln -s /usr/lib/x86_64-linux-gnu/libtinfo.so.6 /usr/lib/x86_64-linux-gnu/libtinfo.so.5 || true
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;16.1.4479499" "build-tools;30.0.1" "platforms;android-30"
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;30.0.1" "platforms;android-30"
 
-      - name: Patch Server IP, Package and Gradle
+      - name: Patch Binary Libs, Package and Gradle
         run: |
           python3 - << 'EOF'
-          p = "Jni source/jni/clientlogic/CNetwork.cpp"
-          txt = open(p, "r", encoding="utf-8", errors="ignore").read()
-          txt = txt.replace("65.108.99.34", "5.182.4.101").replace("2369", "3165")
-          open(p, "w", encoding="utf-8").write(txt)
+          import os, shutil, struct
+
+          os.makedirs("app/src/main/jniLibs/armeabi-v7a", exist_ok=True)
+          for fn in os.listdir("Jni source/libs/armeabi-v7a"):
+              src = os.path.join("Jni source/libs/armeabi-v7a", fn)
+              dst = os.path.join("app/src/main/jniLibs/armeabi-v7a", fn)
+              data = open(src, "rb").read()
+              old_ip = b"65.108.99.34"
+              new_ip = b"5.182.4.101\x00"
+              if old_ip in data:
+                  data = data.replace(old_ip, new_ip)
+                  print("Patched IP in", fn)
+              old_port = struct.pack("<H", 2369)
+              new_port = struct.pack("<H", 3165)
+              if old_port in data:
+                  data = data.replace(old_port, new_port)
+                  print("Patched port 2369->3165 in", fn)
+              open(dst, "wb").write(data)
 
           g = "app/build.gradle"
           gtxt = open(g, "r", encoding="utf-8", errors="ignore").read()
@@ -45,44 +57,6 @@ jobs:
           gtxt = gtxt.replace("apply plugin: 'com.google.firebase.crashlytics'", "//crashlytics")
           open(g, "w", encoding="utf-8").write(gtxt)
           EOF
-
-      - name: Build Native C++ Libraries (NDK)
-        run: |
-          cp -r "Jni source" /tmp/jni_build
-          rm -rf /tmp/jni_build/obj /tmp/jni_build/libs
-          python3 - << 'EOF'
-          import os, re
-          hdrs = {}
-          dirs = set()
-          for root, _, files in os.walk("/tmp/jni_build/jni"):
-              dirs.add(root)
-              for fn in files:
-                  hdrs[fn.lower()] = fn
-          for root, _, files in os.walk("/tmp/jni_build/jni"):
-              for fn in files:
-                  if fn.endswith((".cpp", ".c", ".h", ".hpp")):
-                      fp = os.path.join(root, fn)
-                      txt = open(fp, "r", encoding="utf-8", errors="ignore").read()
-                      def repl(m):
-                          inc = m.group(1)
-                          base = os.path.basename(inc)
-                          if base.lower() in hdrs and hdrs[base.lower()] != base:
-                              fixed = inc[:-len(base)] + hdrs[base.lower()]
-                              return f'#include "{fixed}"'
-                          return m.group(0)
-                      ntxt = re.sub(r'#include\s+"([^"]+)"', repl, txt)
-                      if ntxt != txt:
-                          open(fp, "w", encoding="utf-8").write(ntxt)
-          mk = "/tmp/jni_build/jni/Android.mk"
-          mkt = open(mk, "r", encoding="utf-8").read()
-          inc_flags = " ".join(f"-I{d}" for d in sorted(dirs))
-          mkt = mkt.replace("LOCAL_CPPFLAGS", f"LOCAL_CPPFLAGS += {inc_flags}\nLOCAL_CPPFLAGS")
-          open(mk, "w", encoding="utf-8").write(mkt)
-          EOF
-          NDK_DIR="$ANDROID_HOME/ndk/16.1.4479499"
-          "$NDK_DIR/ndk-build" -C /tmp/jni_build/jni -j$(nproc)
-          mkdir -p app/src/main/jniLibs
-          cp -r /tmp/jni_build/libs/* app/src/main/jniLibs/
 
       - name: Build Client APK
         run: |
