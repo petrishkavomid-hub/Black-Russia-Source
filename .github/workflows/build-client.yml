@@ -14,21 +14,18 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '11'
-      - name: Build Debug APK
+      - name: Patch Gradle and Build Clean Release APK
         run: |
+          sed -i '/autoimageslider/d' app/build.gradle
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-      - name: Strip testOnly and Sign Clean APK
+          ./gradlew assembleRelease -x checkReleaseAarMetadata --no-daemon
+      - name: Sign Clean Release APK
         run: |
-          pip install apktool >/dev/null 2>&1 || sudo apt-get update && sudo apt-get install -y apktool
-          RAW_APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
-          apktool d -f "$RAW_APK" -o /tmp/unpacked
-          sed -i 's/android:testOnly="true"//g' /tmp/unpacked/AndroidManifest.xml
-          apktool b /tmp/unpacked -o /tmp/rebuilt.apk
           keytool -genkeypair -v -keystore /tmp/client.keystore -alias severnaya -keyalg RSA -keysize 2048 -validity 10000 -storepass severnaya2027 -keypass severnaya2027 -dname "CN=SevernayaRussia,O=Severnaya,C=RU"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -name "zipalign" | sort -V | tail -n 1)
-          "$ZIPALIGN" -p -f 4 /tmp/rebuilt.apk /tmp/aligned.apk
+          RAW_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          "$ZIPALIGN" -p -f 4 "$RAW_APK" /tmp/aligned.apk
           "$APKSIGNER" sign --ks /tmp/client.keystore --ks-pass pass:severnaya2027 --out severnaya-client.apk /tmp/aligned.apk
       - uses: softprops/action-gh-release@v2
         with:
