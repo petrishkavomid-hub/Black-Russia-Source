@@ -10,19 +10,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: game
+      - uses: actions/checkout@v4
+        with:
+          repository: petrishkavomid-hub/severnaya-launcher
+          path: ui
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '11'
       - name: Inject Severnaya Launcher UI
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          LAUNCHER_REPO: "petrishkavomid-hub/severnaya-launcher.git"
+        working-directory: game
         run: |
-          git clone --depth 1 "https://x-access-token:${GH_TOKEN}@https://github.com{LAUNCHER_REPO}" /tmp/sl
           mkdir -p app/src/main/assets/www
-          cp -r /tmp/sl/www/* app/src/main/assets/www/
-          cp /tmp/sl/app_icon_new.png app/src/main/res/drawable/ic_launcher.png || true
+          cp -r ../ui/www/* app/src/main/assets/www/
+          cp ../ui/app_icon_new.png app/src/main/res/drawable/ic_launcher.png || true
           rm -rf app/src/main/java/com/Parad1st/launcher/activity/*
           mkdir -p app/src/main/java/com/byparad1st/launcher/activity
           cat << 'EOF' > app/src/main/java/com/byparad1st/launcher/activity/MainActivity.java
@@ -94,6 +97,7 @@ jobs:
           sed -i 's/android:screenOrientation="landscape"/android:screenOrientation="portrait"/g' app/src/main/AndroidManifest.xml
           sed -i 's/com.byparad1st.game.core.GTASA" android:screenOrientation="portrait"/com.byparad1st.game.core.GTASA" android:screenOrientation="landscape"/g' app/src/main/AndroidManifest.xml
       - name: Build and Sign Unified APK
+        working-directory: game
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease -x checkReleaseAarMetadata --no-daemon
@@ -102,7 +106,7 @@ jobs:
           ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -name "zipalign" | sort -V | tail -n 1)
           RAW_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           "$ZIPALIGN" -p -f 4 "$RAW_APK" aligned.apk
-          "$APKSIGNER" sign --ks /tmp/severnaya.keystore --ks-pass pass:severnaya2027 --out SevernayaRussia.apk aligned.apk
+          "$APKSIGNER" sign --ks /tmp/severnaya.keystore --ks-pass pass:severnaya2027 --out ../SevernayaRussia.apk aligned.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
