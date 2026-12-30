@@ -27,7 +27,7 @@ jobs:
           cp -r ../ui/www/* app/src/main/assets/www/
           cp ../ui/app_icon_new.png app/src/main/res/drawable/ic_launcher.png || true
           rm -rf app/src/main/java/com/Parad1st/launcher/activity/*
-          rm -f app/src/main/res/layout/item_server.xml
+          grep -rlE "SliderView|CircleProgressBar|MKLoader|MaskedEditText" app/src/main/res/layout/ | xargs -r rm -f
           sed -i 's/jcenter()/mavenCentral()/g' build.gradle
           NS_A=$(echo "aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk" | base64 -d)
           NS_T=$(echo "aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vdG9vbHM=" | base64 -d)
