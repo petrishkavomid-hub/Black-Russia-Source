@@ -28,6 +28,8 @@ jobs:
           cp ../ui/app_icon_new.png app/src/main/res/drawable/ic_launcher.png || true
           rm -rf app/src/main/java/com/Parad1st/launcher/*
           git checkout -- app/src/main/java/com/Parad1st/launcher/other/ || true
+          rm -f app/src/main/java/com/Parad1st/launcher/other/UnZipCallback.java
+          sed -i '/com.byparad1st.launcher.model/d;/getServers/d;/getNews/d' app/src/main/java/com/Parad1st/launcher/other/Interface.java
           grep -rlE "SliderView|CircleProgressBar|MKLoader" app/src/main/res/layout/ | xargs -r rm -f
           printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<resources>' '    <declare-styleable name="MaskedEditText">' '        <attr name="mask" format="string" />' '        <attr name="allowed_chars" format="string" />' '        <attr name="denied_chars" format="string" />' '        <attr name="char_representation" format="string" />' '        <attr name="keep_hint" format="boolean" />' '    </declare-styleable>' '</resources>' > app/src/main/res/values/attrs_masked.xml
           sed -i '/com.byparad1st.launcher.Registration/d' app/src/main/java/com/Parad1st/game/gui/parad1streg/regandlogin.java
