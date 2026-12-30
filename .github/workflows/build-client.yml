@@ -22,8 +22,10 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Install NDK r16b and Build Tools 30
+      - name: Install NDK r16b and System Libs
         run: |
+          sudo ln -s /usr/lib/x86_64-linux-gnu/libncurses.so.6 /usr/lib/x86_64-linux-gnu/libncurses.so.5 || true
+          sudo ln -s /usr/lib/x86_64-linux-gnu/libtinfo.so.6 /usr/lib/x86_64-linux-gnu/libtinfo.so.5 || true
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;16.1.4479499" "build-tools;30.0.1" "platforms;android-30"
 
