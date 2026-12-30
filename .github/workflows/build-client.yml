@@ -9,24 +9,42 @@ jobs:
   build-client:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '11'
-      - name: Patch Gradle and Build Clean Release APK
+          java-version: '17'
+      - name: Patch Ready APK with apktool (No Gradle)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          sed -i '/autoimageslider/d' app/build.gradle
-          chmod +x gradlew
-          ./gradlew assembleRelease -x checkReleaseAarMetadata --no-daemon
-      - name: Sign Clean Release APK
-        run: |
+          sudo apt-get update && sudo apt-get install -y apktool
+          gh release download latest --repo "${{ github.repository }}" --pattern "app-debug.apk" -O raw.apk
+          apktool d -f raw.apk -o unpacked
+          sed -i 's/android:testOnly="true"//g' unpacked/AndroidManifest.xml
+          sed -i 's/android:label="[^"]*"/android:label="Северная Россия"/g' unpacked/AndroidManifest.xml
+          python3 - << 'EOF'
+          import xml.etree.ElementTree as ET
+          ns = "{http://android.com}"
+          tree = ET.parse("unpacked/AndroidManifest.xml")
+          root = tree.getroot()
+          app = root.find("application")
+          for act in app.findall("activity"):
+              name = act.get(ns + "name", "")
+              for inf in list(act.findall("intent-filter")):
+                  act.remove(inf)
+              if name.endswith("GTASA"):
+                  act.set(ns + "exported", "true")
+                  inf = ET.SubElement(act, "intent-filter")
+                  ET.SubElement(inf, "action", {ns + "name": "android.intent.action.MAIN"})
+                  ET.SubElement(inf, "category", {ns + "name": "android.intent.category.LAUNCHER"})
+          tree.write("unpacked/AndroidManifest.xml", encoding="utf-8", xml_declaration=True)
+          EOF
+          apktool b unpacked -o rebuilt.apk
           keytool -genkeypair -v -keystore /tmp/client.keystore -alias severnaya -keyalg RSA -keysize 2048 -validity 10000 -storepass severnaya2027 -keypass severnaya2027 -dname "CN=SevernayaRussia,O=Severnaya,C=RU"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -name "zipalign" | sort -V | tail -n 1)
-          RAW_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          "$ZIPALIGN" -p -f 4 "$RAW_APK" /tmp/aligned.apk
-          "$APKSIGNER" sign --ks /tmp/client.keystore --ks-pass pass:severnaya2027 --out severnaya-client.apk /tmp/aligned.apk
+          "$ZIPALIGN" -p -f 4 rebuilt.apk aligned.apk
+          "$APKSIGNER" sign --ks /tmp/client.keystore --ks-pass pass:severnaya2027 --out severnaya-client.apk aligned.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
