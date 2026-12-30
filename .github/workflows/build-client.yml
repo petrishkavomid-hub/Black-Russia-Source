@@ -47,7 +47,9 @@ jobs:
 
           g = "app/build.gradle"
           gtxt = open(g, "r", encoding="utf-8", errors="ignore").read()
-          gtxt = re.sub(r'applicationId\s+["\'][^"\']+["\']', 'applicationId "com.severnaya.game"', gtxt)
+          gtxt = re.sub(r'applicationId\s+["\'][^"\']+["\']', 'applicationId "com.severnaya.gameclient"', gtxt)
+          gtxt = re.sub(r'targetSdkVersion\s+\d+', 'targetSdkVersion 30', gtxt)
+          gtxt = re.sub(r'targetSdk\s*=?\s*\d+', 'targetSdk 30', gtxt)
           gtxt = gtxt.replace("apply plugin: 'com.google.gms.google-services'", "//google-services")
           gtxt = gtxt.replace("apply plugin:\n    'com.google.firebase.crashlytics'", "//crashlytics")
           gtxt = gtxt.replace("apply plugin: 'com.google.firebase.crashlytics'", "//crashlytics")
@@ -61,6 +63,7 @@ jobs:
                       xt = open(fp, "r", encoding="utf-8", errors="ignore").read()
                       xt = xt.replace("LUX RUSSIA", "Северная Россия").replace("BLACK RUSSIA", "Северная Россия")
                       if fn == "AndroidManifest.xml":
+                          xt = re.sub(r'android:sharedUserId="[^"]*"', '', xt)
                           xt = re.sub(r'(<(?:activity|service|receiver)\b(?![^>]*android:exported=)[^>]*)(>)', r'\1 android:exported="true"\2', xt)
                       open(fp, "w", encoding="utf-8").write(xt)
           EOF
@@ -69,7 +72,9 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --continue 2>&1 | tee build.log
-          test -n "$(find app/build/outputs/apk -name '*.apk')"
+          APK=$(find app/build/outputs/apk -name '*.apk' | head -n 1)
+          test -n "$APK"
+          $ANDROID_HOME/build-tools/30.0.1/aapt2 dump badging "$APK" | head -n 30
 
       - name: Publish Client APK to Release
         uses: softprops/action-gh-release@v2
