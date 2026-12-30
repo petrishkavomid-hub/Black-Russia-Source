@@ -9,13 +9,10 @@ permissions:
   contents: write
 
 jobs:
-  build-client:
+  fix-apk:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
@@ -25,63 +22,43 @@ jobs:
       - name: Install Build Tools 30
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;30.0.1" "platforms;android-30"
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;30.0.1"
 
-      - name: Patch Binary Libs, Manifest and Gradle
+      - name: Patch testOnly Flag in Existing Release APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          gh release download latest --repo "${{ github.repository }}" --pattern "*.apk" -O raw.apk
           python3 - << 'EOF'
-          import os, struct, re
+          import zipfile, os
 
-          os.makedirs("app/src/main/jniLibs/armeabi-v7a", exist_ok=True)
-          for fn in os.listdir("Jni source/libs/armeabi-v7a"):
-              src = os.path.join("Jni source/libs/armeabi-v7a", fn)
-              dst = os.path.join("app/src/main/jniLibs/armeabi-v7a", fn)
-              data = open(src, "rb").read()
-              if b"65.108.99.34" in data:
-                  data = data.replace(b"65.108.99.34", b"5.182.4.101\x00")
-              old_port = struct.pack("<H", 2369)
-              new_port = struct.pack("<H", 3165)
-              if old_port in data:
-                  data = data.replace(old_port, new_port)
-              open(dst, "wb").write(data)
-
-          g = "app/build.gradle"
-          gtxt = open(g, "r", encoding="utf-8", errors="ignore").read()
-          gtxt = gtxt.replace("com.parad1stgames.game", "com.severnaya.gameclient")
-          gtxt = re.sub(r'targetSdkVersion\s+\d+', 'targetSdkVersion 30', gtxt)
-          gtxt = gtxt.replace("apply plugin: 'com.google.gms.google-services'", "//google-services")
-          gtxt = gtxt.replace("apply plugin:\n    'com.google.firebase.crashlytics'", "//crashlytics")
-          gtxt = gtxt.replace("apply plugin: 'com.google.firebase.crashlytics'", "//crashlytics")
-          gtxt = re.sub(r".*autoimageslider.*\n?", "", gtxt)
-          open(g, "w", encoding="utf-8").write(gtxt)
-
-          for root, _, files in os.walk("app/src/main"):
-              for fn in files:
-                  if fn.endswith(".xml"):
-                      fp = os.path.join(root, fn)
-                      xt = open(fp, "r", encoding="utf-8", errors="ignore").read()
-                      xt = xt.replace("com.parad1stgames.game", "com.severnaya.gameclient")
-                      xt = xt.replace("LUX RUSSIA", "Северная Россия").replace("BLACK RUSSIA", "Северная Россия")
-                      if fn == "AndroidManifest.xml":
-                          xt = re.sub(r'android:sharedUserId="[^"]*"', '', xt)
-                          xt = re.sub(r'android:testOnly="[^"]*"', '', xt)
-                          xt = re.sub(r'(<(?:activity|service|receiver)\b(?![^>]*android:exported=)[^>]*?)(/?>)', r'\1 android:exported="true"\2', xt)
-                      open(fp, "w", encoding="utf-8").write(xt)
+          with zipfile.ZipFile("raw.apk", "r") as zin, zipfile.ZipFile("unsigned.apk", "w") as zout:
+              for item in zin.infolist():
+                  if item.filename.startswith("META-INF/"):
+                      continue
+                  data = zin.read(item.filename)
+                  if item.filename == "AndroidManifest.xml":
+                      # Replace AXML attribute resource ID for android:testOnly (0x01010272) with dummy so Android ignores it
+                      old = b"\x72\x02\x01\x01"
+                      new = b"\x00\x00\x01\x01"
+                      if old in data:
+                          data = data.replace(old, new)
+                          print("Removed android:testOnly from binary AndroidManifest.xml")
+                  compress = zipfile.ZIP_STORED if item.filename == "resources.arsc" or item.filename.endswith(".so") else zipfile.ZIP_DEFLATED
+                  zi = zipfile.ZipInfo(item.filename)
+                  zi.compress_type = compress
+                  zout.writestr(zi, data)
           EOF
+          keytool -genkeypair -v -keystore release.keystore -alias severnaya -keyalg RSA -keysize 2048 -validity 10000 -storepass severnaya123 -keypass severnaya123 -dname "CN=SevernayaRussia"
+          $ANDROID_HOME/build-tools/30.0.1/zipalign -p -f 4 unsigned.apk aligned.apk
+          $ANDROID_HOME/build-tools/30.0.1/apksigner sign --ks release.keystore --ks-pass pass:severnaya123 --out severnaya-client.apk aligned.apk
+          $ANDROID_HOME/build-tools/30.0.1/aapt2 dump badging severnaya-client.apk | grep -E "package:|testOnly|application-label"
 
-      - name: Build Client APK
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --continue -Pandroid.injected.testOnly=false
-          APK=$(find app/build/outputs/apk -name '*.apk' | head -n 1)
-          test -n "$APK"
-          $ANDROID_HOME/build-tools/30.0.1/aapt2 dump badging "$APK" | grep -E "package:|testOnly|application-label"
-
-      - name: Publish Client APK to Release
+      - name: Publish Fixed Client APK to Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           name: Severnaya Russia Game Client
-          files: app/build/outputs/apk/debug/*.apk
+          files: severnaya-client.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
