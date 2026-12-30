@@ -19,36 +19,21 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Install Build Tools 30
+      - name: Install Build Tools 30 and Apktool
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;30.0.1"
+          sudo apt-get update && sudo apt-get install -y apktool
 
-      - name: Patch testOnly Flag in Existing Release APK
+      - name: Decompile, Remove testOnly and Sign Clean APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release download latest --repo "${{ github.repository }}" --pattern "*.apk" -O raw.apk
-          python3 - << 'EOF'
-          import zipfile, os
-
-          with zipfile.ZipFile("raw.apk", "r") as zin, zipfile.ZipFile("unsigned.apk", "w") as zout:
-              for item in zin.infolist():
-                  if item.filename.startswith("META-INF/"):
-                      continue
-                  data = zin.read(item.filename)
-                  if item.filename == "AndroidManifest.xml":
-                      # Replace AXML attribute resource ID for android:testOnly (0x01010272) with dummy so Android ignores it
-                      old = b"\x72\x02\x01\x01"
-                      new = b"\x00\x00\x01\x01"
-                      if old in data:
-                          data = data.replace(old, new)
-                          print("Removed android:testOnly from binary AndroidManifest.xml")
-                  compress = zipfile.ZIP_STORED if item.filename == "resources.arsc" or item.filename.endswith(".so") else zipfile.ZIP_DEFLATED
-                  zi = zipfile.ZipInfo(item.filename)
-                  zi.compress_type = compress
-                  zout.writestr(zi, data)
-          EOF
+          gh release download latest --repo "${{ github.repository }}" --pattern "app-debug.apk" -O raw.apk
+          apktool d -f raw.apk -o unpacked
+          sed -i 's/android:testOnly="true"//g' unpacked/AndroidManifest.xml
+          sed -i 's/android:sharedUserId="[^"]*"//g' unpacked/AndroidManifest.xml
+          apktool b unpacked -o unsigned.apk
           keytool -genkeypair -v -keystore release.keystore -alias severnaya -keyalg RSA -keysize 2048 -validity 10000 -storepass severnaya123 -keypass severnaya123 -dname "CN=SevernayaRussia"
           $ANDROID_HOME/build-tools/30.0.1/zipalign -p -f 4 unsigned.apk aligned.apk
           $ANDROID_HOME/build-tools/30.0.1/apksigner sign --ks release.keystore --ks-pass pass:severnaya123 --out severnaya-client.apk aligned.apk
