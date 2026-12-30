@@ -25,7 +25,15 @@ jobs:
         run: |
           mkdir -p app/src/main/assets/www app/src/main/java/com/byparad1st/launcher/activity app/src/main/res/values
           cp -r ../ui/www/* app/src/main/assets/www/
-          cp ../ui/app_icon_new.png app/src/main/res/drawable/ic_launcher.png || true
+          ICON_FILE=$(find ../ui -name "app_icon_new.png" | head -n 1)
+          if [ -n "$ICON_FILE" ]; then
+            rm -rf app/src/main/res/mipmap-anydpi-v26
+            for d in app/src/main/res/mipmap-*; do
+              cp "$ICON_FILE" "$d/ic_launcher.png"
+              cp "$ICON_FILE" "$d/ic_launcher_round.png"
+            done
+            cp "$ICON_FILE" app/src/main/res/drawable/ic_launcher.png || true
+          fi
           rm -rf app/src/main/java/com/Parad1st/launcher/activity/*
           rm -rf app/src/main/java/com/Parad1st/launcher/adapter/*
           rm -rf app/src/main/java/com/Parad1st/launcher/fragment/*
@@ -51,7 +59,7 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -name "zipalign" | sort -V | tail -n 1)
           RAW_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          "$ZIPALIGN" -f 4 "$RAW_APK" aligned.apk
+          "$ZIPALIGN" -p -f 4 "$RAW_APK" aligned.apk
           "$APKSIGNER" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks /tmp/severnaya.keystore --ks-pass pass:severnaya2027 --out ../SevernayaRussia.apk aligned.apk
       - uses: softprops/action-gh-release@v2
         with:
