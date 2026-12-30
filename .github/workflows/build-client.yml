@@ -1,116 +1,52 @@
-name: Build Severnaya Unified APK
-on:
-  push:
-    branches: [ "main", "master" ]
-  workflow_dispatch:
-permissions:
-  contents: write
-jobs:
-  build-client:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: game
-      - uses: actions/checkout@v4
-        with:
-          repository: petrishkavomid-hub/severnaya-launcher
-          path: ui
-      - uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '11'
-      - name: Inject Severnaya Launcher UI
-        working-directory: game
-        run: |
-          mkdir -p app/src/main/assets/www
-          cp -r ../ui/www/* app/src/main/assets/www/
-          cp ../ui/app_icon_new.png app/src/main/res/drawable/ic_launcher.png || true
-          rm -rf app/src/main/java/com/Parad1st/launcher/activity/*
-          mkdir -p app/src/main/java/com/byparad1st/launcher/activity
-          cat << 'EOF' > app/src/main/java/com/byparad1st/launcher/activity/MainActivity.java
-          package com.byparad1st.launcher.activity;
+apply plugin: 'com.android.application'
+apply plugin: 'com.google.gms.google-services'
+apply plugin: 'com.google.firebase.crashlytics'
 
-          import android.content.Intent;
-          import android.net.Uri;
-          import android.os.Build;
-          import android.os.Bundle;
-          import android.os.Environment;
-          import android.provider.Settings;
-          import android.webkit.JavascriptInterface;
-          import android.webkit.WebSettings;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
-          import android.widget.Toast;
-          import androidx.appcompat.app.AppCompatActivity;
-          import com.byparad1st.game.core.GTASA;
-          import java.io.File;
-          import java.io.FileOutputStream;
+android {
+    compileSdkVersion 33
+    buildToolsVersion "33.0.2"
 
-          public class MainActivity extends AppCompatActivity {
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  WebView wv = new WebView(this);
-                  WebSettings ws = wv.getSettings();
-                  ws.setJavaScriptEnabled(true);
-                  ws.setDomStorageEnabled(true);
-                  ws.setAllowFileAccess(true);
-                  ws.setAllowFileAccessFromFileURLs(true);
-                  wv.setWebViewClient(new WebViewClient());
-                  wv.addJavascriptInterface(new Object() {
-                      @JavascriptInterface
-                      public void prepareCacheAndPlay(final String nickname) {
-                          runOnUiThread(() -> {
-                              try {
-                                  if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
-                                      startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())));
-                                      Toast.makeText(MainActivity.this, "Разреши доступ к файлам и нажми Играть", Toast.LENGTH_LONG).show();
-                                      return;
-                                  }
-                                  File d = new File(Environment.getExternalStorageDirectory(), "BlackRussia/SAMP");
-                                  d.mkdirs();
-                                  FileOutputStream f = new FileOutputStream(new File(d, "settings.ini"));
-                                  f.write(("[client]\nname = " + nickname + "\nhost = 5.182.4.101\nport = 3165\n").getBytes("UTF-8"));
-                                  f.close();
-                                  wv.evaluateJavascript("if(window.onCacheReady)window.onCacheReady();", null);
-                              } catch (Exception e) {
-                                  Toast.makeText(MainActivity.this, "Ошибка: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                              }
-                          });
-                      }
-                      @JavascriptInterface
-                      public void startIntegrated3D(final String nickname) {
-                          runOnUiThread(() -> {
-                              Intent i = new Intent(MainActivity.this, GTASA.class);
-                              i.putExtra("nickname", nickname);
-                              startActivity(i);
-                          });
-                      }
-                  }, "SevernayaBridge");
-                  setContentView(wv);
-                  wv.loadUrl("file:///android_asset/www/index.html");
-              }
-          }
-          EOF
-          cp app/src/main/java/com/byparad1st/launcher/activity/MainActivity.java app/src/main/java/com/Parad1st/launcher/activity/MainActivity.java || true
-          sed -i 's/android:screenOrientation="landscape"/android:screenOrientation="portrait"/g' app/src/main/AndroidManifest.xml
-          sed -i 's/com.byparad1st.game.core.GTASA" android:screenOrientation="portrait"/com.byparad1st.game.core.GTASA" android:screenOrientation="landscape"/g' app/src/main/AndroidManifest.xml
-      - name: Build and Sign Unified APK
-        working-directory: game
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease -x checkReleaseAarMetadata --no-daemon
-          keytool -genkeypair -v -keystore /tmp/severnaya.keystore -alias severnaya -keyalg RSA -keysize 2048 -validity 10000 -storepass severnaya2027 -keypass severnaya2027 -dname "CN=SevernayaRussia,O=Severnaya,C=RU"
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
-          ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -name "zipalign" | sort -V | tail -n 1)
-          RAW_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          "$ZIPALIGN" -p -f 4 "$RAW_APK" aligned.apk
-          "$APKSIGNER" sign --ks /tmp/severnaya.keystore --ks-pass pass:severnaya2027 --out ../SevernayaRussia.apk aligned.apk
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: Severnaya Russia Unified
-          files: SevernayaRussia.apk
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    defaultConfig {
+        minSdk 21
+        targetSdkVersion 33
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        applicationId 'com.stealth.severnaya'
+        versionName "1.0.8"
+        versionCode 18
+        vectorDrawables.useSupportLibrary = true
+
+        multiDexEnabled = true
+
+        ndk {
+            abiFilters 'armeabi-v7a'
+        }
+    }
+    lintOptions {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation fileTree(dir: "libs", include: ["*.jar"])
+    implementation 'androidx.appcompat:appcompat:1.4.2'
+    implementation 'com.google.android.material:material:1.6.1'
+    implementation 'com.tuyenmonkey:mkloader:1.4.0'
+    implementation group: 'org.ini4j', name: 'ini4j', version: '0.5.4'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    implementation "com.github.skydoves:colorpickerpreference:2.0.4"
+    implementation 'ru.egslava:MaskedEditText:1.0.5'
+    implementation 'com.github.Triggertrap:SeekArc:v1.1'
+    implementation 'com.akexorcist:round-corner-progress-bar:2.1.2'
+    implementation 'com.dinuscxj:circleprogressbar:1.3.6'
+    implementation 'com.makeramen:roundedimageview:2.3.0'
+    implementation 'com.github.bumptech.glide:glide:4.13.0'
+    annotationProcessor 'com.github.bumptech.glide:compiler:4.13.0'
+    implementation 'com.google.firebase:firebase-database:20.0.4'
+    implementation 'com.squareup.retrofit2:converter-gson:2.1.0'
+    implementation platform('com.google.firebase:firebase-bom:29.2.1')
+    implementation 'com.github.pedromassango:doubleClick:v1.1'
+    implementation 'com.google.firebase:firebase-crashlytics'
+    implementation 'com.google.firebase:firebase-crashlytics-buildtools:2.9.9'
+}
