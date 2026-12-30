@@ -53,7 +53,6 @@ jobs:
           gtxt = gtxt.replace("apply plugin:\n    'com.google.firebase.crashlytics'", "//crashlytics")
           gtxt = gtxt.replace("apply plugin: 'com.google.firebase.crashlytics'", "//crashlytics")
           gtxt = re.sub(r".*autoimageslider.*\n?", "", gtxt)
-          gtxt = re.sub(r'(release\s*\{)', r'\1\n            signingConfig signingConfigs.debug', gtxt, count=1)
           open(g, "w", encoding="utf-8").write(gtxt)
 
           for root, _, files in os.walk("app/src/main"):
@@ -70,16 +69,19 @@ jobs:
                       open(fp, "w", encoding="utf-8").write(xt)
           EOF
 
-      - name: Build Release Client APK
+      - name: Build Client APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleDebug --no-daemon --continue -Pandroid.injected.testOnly=false
+          APK=$(find app/build/outputs/apk -name '*.apk' | head -n 1)
+          test -n "$APK"
+          $ANDROID_HOME/build-tools/30.0.1/aapt2 dump badging "$APK" | grep -E "package:|testOnly|application-label"
 
       - name: Publish Client APK to Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           name: Severnaya Russia Game Client
-          files: app/build/outputs/apk/release/*.apk
+          files: app/build/outputs/apk/debug/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
