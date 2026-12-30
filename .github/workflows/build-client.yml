@@ -33,6 +33,19 @@ jobs:
           cp app/src/main/java/com/byparad1st/launcher/activity/MainActivity.java app/src/main/java/com/Parad1st/launcher/activity/MainActivity.java || true
           sed -i 's/android:screenOrientation="landscape"/android:screenOrientation="portrait"/g' app/src/main/AndroidManifest.xml
           sed -i 's/com.byparad1st.game.core.GTASA" android:screenOrientation="portrait"/com.byparad1st.game.core.GTASA" android:screenOrientation="landscape"/g' app/src/main/AndroidManifest.xml
+          python3 -c '
+          import xml.etree.ElementTree as ET
+          p = "app/src/main/AndroidManifest.xml"
+          ET.register_namespace("android", "http://android.com")
+          ET.register_namespace("tools", "http://android.com")
+          t = ET.parse(p)
+          app = t.getroot().find("application")
+          if app is not None:
+              k = "{http://android.com}replace"
+              v = app.get(k)
+              app.set(k, (v + ",android:label") if (v and "android:label" not in v) else (v or "android:label"))
+          t.write(p, encoding="utf-8", xml_declaration=True)
+          '
       - name: Build and Sign Unified APK
         working-directory: game
         run: |
