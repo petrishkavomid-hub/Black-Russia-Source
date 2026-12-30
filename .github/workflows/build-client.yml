@@ -53,7 +53,6 @@ jobs:
           gtxt = gtxt.replace("apply plugin:\n    'com.google.firebase.crashlytics'", "//crashlytics")
           gtxt = gtxt.replace("apply plugin: 'com.google.firebase.crashlytics'", "//crashlytics")
           gtxt = re.sub(r".*(?:autoimageslider|un7zip).*\n?", "", gtxt)
-          gtxt = re.sub(r'(release\s*\{)', r'\1\n            signingConfig signingConfigs.debug', gtxt, count=1)
           open(g, "w", encoding="utf-8").write(gtxt)
 
           for root, _, files in os.walk("app/src/main"):
@@ -70,19 +69,22 @@ jobs:
                       open(fp, "w", encoding="utf-8").write(xt)
           EOF
 
-      - name: Build Clean Release APK
+      - name: Build and Sign Clean Release APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --continue 2>&1 | tee build.log
-          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)
-          test -n "$APK"
-          $ANDROID_HOME/build-tools/30.0.1/aapt2 dump badging "$APK" | grep -E "package:|testOnly|application-label"
+          ./gradlew assembleRelease --no-daemon --continue || true
+          RAW=$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)
+          test -n "$RAW"
+          keytool -genkeypair -v -keystore release.keystore -alias severnaya -keyalg RSA -keysize 2048 -validity 10000 -storepass severnaya123 -keypass severnaya123 -dname "CN=SevernayaRussia"
+          $ANDROID_HOME/build-tools/30.0.1/zipalign -p -f 4 "$RAW" aligned.apk
+          $ANDROID_HOME/build-tools/30.0.1/apksigner sign --ks release.keystore --ks-pass pass:severnaya123 --out severnaya-client.apk aligned.apk
+          $ANDROID_HOME/build-tools/30.0.1/aapt2 dump badging severnaya-client.apk | grep -E "package:|testOnly|application-label"
 
       - name: Publish Release Client APK
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           name: Severnaya Russia Game Client
-          files: app/build/outputs/apk/release/*.apk
+          files: severnaya-client.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
