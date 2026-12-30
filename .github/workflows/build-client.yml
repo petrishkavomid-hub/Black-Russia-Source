@@ -1,4 +1,4 @@
-name: Build Severnaya 3D Client
+name: Build Severnaya Unified APK
 on:
   push:
     branches: [ "main", "master" ]
@@ -9,53 +9,104 @@ jobs:
   build-client:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
-      - name: Patch Manifest Only and Sign Clean APK
+          java-version: '11'
+      - name: Inject Severnaya Launcher UI
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LAUNCHER_REPO: "petrishkavomid-hub/severnaya-launcher.git"
         run: |
-          sudo apt-get update && sudo apt-get install -y apktool zip unzip
-          gh release download latest --repo "${{ github.repository }}" --pattern "app-debug.apk" -O raw.apk
-          apktool d -s -f raw.apk -o unpacked
-          sed -i 's/android:testOnly="true"//g' unpacked/AndroidManifest.xml
-          sed -i 's/android:label="[^"]*"/android:label="Северная Россия"/g' unpacked/AndroidManifest.xml
-          python3 - << 'EOF'
-          import xml.etree.ElementTree as ET
-          ns = "{http://android.com}"
-          ET.register_namespace("android", "http://android.com")
-          tree = ET.parse("unpacked/AndroidManifest.xml")
-          root = tree.getroot()
-          app = root.find("application")
-          for act in app.findall("activity"):
-              name = act.get(ns + "name", "")
-              for inf in list(act.findall("intent-filter")):
-                  act.remove(inf)
-              if name.endswith("GTASA"):
-                  act.set(ns + "exported", "true")
-                  inf = ET.SubElement(act, "intent-filter")
-                  ET.SubElement(inf, "action", {ns + "name": "android.intent.action.MAIN"})
-                  ET.SubElement(inf, "category", {ns + "name": "android.intent.category.LAUNCHER"})
-          tree.write("unpacked/AndroidManifest.xml", encoding="utf-8", xml_declaration=True)
+          git clone --depth 1 "https://x-access-token:${GH_TOKEN}@https://github.com{LAUNCHER_REPO}" /tmp/sl
+          mkdir -p app/src/main/assets/www
+          cp -r /tmp/sl/www/* app/src/main/assets/www/
+          cp /tmp/sl/app_icon_new.png app/src/main/res/drawable/ic_launcher.png || true
+          rm -rf app/src/main/java/com/Parad1st/launcher/activity/*
+          mkdir -p app/src/main/java/com/byparad1st/launcher/activity
+          cat << 'EOF' > app/src/main/java/com/byparad1st/launcher/activity/MainActivity.java
+          package com.byparad1st.launcher.activity;
+
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Environment;
+          import android.provider.Settings;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.widget.Toast;
+          import androidx.appcompat.app.AppCompatActivity;
+          import com.byparad1st.game.core.GTASA;
+          import java.io.File;
+          import java.io.FileOutputStream;
+
+          public class MainActivity extends AppCompatActivity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  WebView wv = new WebView(this);
+                  WebSettings ws = wv.getSettings();
+                  ws.setJavaScriptEnabled(true);
+                  ws.setDomStorageEnabled(true);
+                  ws.setAllowFileAccess(true);
+                  ws.setAllowFileAccessFromFileURLs(true);
+                  wv.setWebViewClient(new WebViewClient());
+                  wv.addJavascriptInterface(new Object() {
+                      @JavascriptInterface
+                      public void prepareCacheAndPlay(final String nickname) {
+                          runOnUiThread(() -> {
+                              try {
+                                  if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
+                                      startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())));
+                                      Toast.makeText(MainActivity.this, "Разреши доступ к файлам и нажми Играть", Toast.LENGTH_LONG).show();
+                                      return;
+                                  }
+                                  File d = new File(Environment.getExternalStorageDirectory(), "BlackRussia/SAMP");
+                                  d.mkdirs();
+                                  FileOutputStream f = new FileOutputStream(new File(d, "settings.ini"));
+                                  f.write(("[client]\nname = " + nickname + "\nhost = 5.182.4.101\nport = 3165\n").getBytes("UTF-8"));
+                                  f.close();
+                                  wv.evaluateJavascript("if(window.onCacheReady)window.onCacheReady();", null);
+                              } catch (Exception e) {
+                                  Toast.makeText(MainActivity.this, "Ошибка: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                              }
+                          });
+                      }
+                      @JavascriptInterface
+                      public void startIntegrated3D(final String nickname) {
+                          runOnUiThread(() -> {
+                              Intent i = new Intent(MainActivity.this, GTASA.class);
+                              i.putExtra("nickname", nickname);
+                              startActivity(i);
+                          });
+                      }
+                  }, "SevernayaBridge");
+                  setContentView(wv);
+                  wv.loadUrl("file:///android_asset/www/index.html");
+              }
+          }
           EOF
-          AAPT2=$(find "$ANDROID_HOME/build-tools" -name "aapt2" | sort -V | tail -n 1)
-          AJAR=$(find "$ANDROID_HOME/platforms" -name "android.jar" | sort -V | tail -n 1)
-          "$AAPT2" link --manifest unpacked/AndroidManifest.xml -I raw.apk -I "$AJAR" -o compiled_manifest.apk
-          unzip -p compiled_manifest.apk AndroidManifest.xml > AndroidManifest.xml
-          cp raw.apk unsigned.apk
-          zip -d unsigned.apk "META-INF/*"
-          zip -0 -u unsigned.apk AndroidManifest.xml
-          keytool -genkeypair -v -keystore /tmp/client.keystore -alias severnaya -keyalg RSA -keysize 2048 -validity 10000 -storepass severnaya2027 -keypass severnaya2027 -dname "CN=SevernayaRussia,O=Severnaya,C=RU"
+          cp app/src/main/java/com/byparad1st/launcher/activity/MainActivity.java app/src/main/java/com/Parad1st/launcher/activity/MainActivity.java || true
+          sed -i 's/android:screenOrientation="landscape"/android:screenOrientation="portrait"/g' app/src/main/AndroidManifest.xml
+          sed -i 's/com.byparad1st.game.core.GTASA" android:screenOrientation="portrait"/com.byparad1st.game.core.GTASA" android:screenOrientation="landscape"/g' app/src/main/AndroidManifest.xml
+      - name: Build and Sign Unified APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease -x checkReleaseAarMetadata --no-daemon
+          keytool -genkeypair -v -keystore /tmp/severnaya.keystore -alias severnaya -keyalg RSA -keysize 2048 -validity 10000 -storepass severnaya2027 -keypass severnaya2027 -dname "CN=SevernayaRussia,O=Severnaya,C=RU"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -name "zipalign" | sort -V | tail -n 1)
-          "$ZIPALIGN" -p -f 4 unsigned.apk aligned.apk
-          "$APKSIGNER" sign --ks /tmp/client.keystore --ks-pass pass:severnaya2027 --out severnaya-client.apk aligned.apk
+          RAW_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          "$ZIPALIGN" -p -f 4 "$RAW_APK" aligned.apk
+          "$APKSIGNER" sign --ks /tmp/severnaya.keystore --ks-pass pass:severnaya2027 --out SevernayaRussia.apk aligned.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Severnaya Russia 3D Client
-          files: severnaya-client.apk
+          name: Severnaya Russia Unified
+          files: SevernayaRussia.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
