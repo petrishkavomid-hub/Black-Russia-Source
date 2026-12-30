@@ -13,7 +13,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Patch Ready APK with apktool (No Gradle)
+      - name: Patch Ready APK with apktool aapt2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -25,6 +25,7 @@ jobs:
           python3 - << 'EOF'
           import xml.etree.ElementTree as ET
           ns = "{http://android.com}"
+          ET.register_namespace("android", "http://android.com")
           tree = ET.parse("unpacked/AndroidManifest.xml")
           root = tree.getroot()
           app = root.find("application")
@@ -39,7 +40,7 @@ jobs:
                   ET.SubElement(inf, "category", {ns + "name": "android.intent.category.LAUNCHER"})
           tree.write("unpacked/AndroidManifest.xml", encoding="utf-8", xml_declaration=True)
           EOF
-          apktool b unpacked -o rebuilt.apk
+          apktool b --use-aapt2 unpacked -o rebuilt.apk
           keytool -genkeypair -v -keystore /tmp/client.keystore -alias severnaya -keyalg RSA -keysize 2048 -validity 10000 -storepass severnaya2027 -keypass severnaya2027 -dname "CN=SevernayaRussia,O=Severnaya,C=RU"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -name "zipalign" | sort -V | tail -n 1)
