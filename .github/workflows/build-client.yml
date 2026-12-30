@@ -30,7 +30,7 @@ jobs:
           git checkout -- app/src/main/java/com/Parad1st/launcher/other/ || true
           rm -f app/src/main/java/com/Parad1st/launcher/other/UnZipCallback.java
           JBL_PKG=$(find app/src/main/java -name "JblModels.java" -exec head -n 1 {} \; | sed 's/package //;s/;//' | tr -d '\r')
-          printf '%s\n' 'package com.byparad1st.launcher.other;' "import ${JBL_PKG}.JblModels;" 'import java.util.List;' 'import retrofit2.Call;' 'import retrofit2.http.GET;' 'public interface Interface {' '    @GET("jbl.json")' '    Call<List<JblModels>> getJbl();' '}' > app/src/main/java/com/Parad1st/launcher/other/Interface.java
+          printf '%s\n' 'package com.byparad1st.launcher.other;' "import ${JBL_PKG}.JblModels;" 'import java.util.List;' 'import retrofit2.Call;' 'import retrofit2.http.GET;' 'public interface Interface {' '    @GET("jbl.json")' '    Call<List<JblModels>> getMusic();' '}' > app/src/main/java/com/Parad1st/launcher/other/Interface.java
           grep -rlE "SliderView|CircleProgressBar|MKLoader" app/src/main/res/layout/ | xargs -r rm -f
           printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<resources>' '    <declare-styleable name="MaskedEditText">' '        <attr name="mask" format="string" />' '        <attr name="allowed_chars" format="string" />' '        <attr name="denied_chars" format="string" />' '        <attr name="char_representation" format="string" />' '        <attr name="keep_hint" format="boolean" />' '    </declare-styleable>' '</resources>' > app/src/main/res/values/attrs_masked.xml
           sed -i '/com.byparad1st.launcher.Registration/d' app/src/main/java/com/Parad1st/game/gui/parad1streg/regandlogin.java
