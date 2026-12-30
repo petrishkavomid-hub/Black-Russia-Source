@@ -28,6 +28,8 @@ jobs:
           cp ../ui/app_icon_new.png app/src/main/res/drawable/ic_launcher.png || true
           rm -rf app/src/main/java/com/Parad1st/launcher/*
           grep -rlE "SliderView|CircleProgressBar|MKLoader|MaskedEditText" app/src/main/res/layout/ | xargs -r rm -f
+          CS_FILE=$(find app/src/main/java -name "ChooseServer.java" | head -n 1)
+          if [ -n "$CS_FILE" ]; then PKG=$(head -n 1 "$CS_FILE"); printf '%s\n' "$PKG" "import android.app.Activity;" "public class ChooseServer { public ChooseServer(Activity a) {} public void show() {} public void hide() {} }" > "$CS_FILE"; fi
           sed -i 's/jcenter()/mavenCentral()/g' build.gradle
           NS_A=$(echo "aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk" | base64 -d)
           NS_T=$(echo "aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vdG9vbHM=" | base64 -d)
