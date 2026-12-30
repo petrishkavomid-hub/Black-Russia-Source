@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://android.com"
+<manifest xmlns:android="NS_ANDROID"
+    xmlns:tools="NS_TOOLS"
     package="com.byparad1st.game">
 
     <uses-permission android:name="android.permission.WAKE_LOCK" />
