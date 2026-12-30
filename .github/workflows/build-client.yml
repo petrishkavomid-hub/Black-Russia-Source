@@ -27,7 +27,7 @@ jobs:
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;30.0.1" "platforms;android-30"
 
-      - name: Patch Binary Libs, Package and Gradle
+      - name: Patch Binary Libs and Inspect Gradle
         run: |
           python3 - << 'EOF'
           import os, struct, re
@@ -37,10 +37,8 @@ jobs:
               src = os.path.join("Jni source/libs/armeabi-v7a", fn)
               dst = os.path.join("app/src/main/jniLibs/armeabi-v7a", fn)
               data = open(src, "rb").read()
-              old_ip = b"65.108.99.34"
-              new_ip = b"5.182.4.101\x00"
-              if old_ip in data:
-                  data = data.replace(old_ip, new_ip)
+              if b"65.108.99.34" in data:
+                  data = data.replace(b"65.108.99.34", b"5.182.4.101\x00")
               old_port = struct.pack("<H", 2369)
               new_port = struct.pack("<H", 3165)
               if old_port in data:
@@ -55,12 +53,16 @@ jobs:
           gtxt = gtxt.replace("apply plugin: 'com.google.firebase.crashlytics'", "//crashlytics")
           gtxt = re.sub(r".*autoimageslider.*\n?", "", gtxt)
           open(g, "w", encoding="utf-8").write(gtxt)
+          print("=== BUILD.GRADLE ===")
+          print(gtxt)
           EOF
 
       - name: Build Client APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon --continue 2>&1 | tee build.log
+          grep -E "error:|FAILED|What went wrong" -A 5 build.log || true
+          test -n "$(find app/build/outputs/apk -name '*.apk')"
 
       - name: Publish Client APK to Release
         uses: softprops/action-gh-release@v2
