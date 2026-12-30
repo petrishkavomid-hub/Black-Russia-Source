@@ -71,6 +71,10 @@ jobs:
                       ntxt = re.sub(r'#include\s+"([^"]+)"', repl, txt)
                       if ntxt != txt:
                           open(fp, "w", encoding="utf-8").write(ntxt)
+          sha = "/tmp/jni_build/jni/vendor/raknet/SHA1.h"
+          if os.path.exists(sha):
+              st = open(sha, "r", encoding="utf-8", errors="ignore").read()
+              open(sha, "w", encoding="utf-8").write(st.replace('#include "types.h"', '#include "../types.h"'))
           EOF
           NDK_DIR="$ANDROID_HOME/ndk/16.1.4479499"
           "$NDK_DIR/ndk-build" -C /tmp/jni_build/jni -j$(nproc)
