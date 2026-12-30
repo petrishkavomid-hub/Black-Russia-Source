@@ -31,7 +31,8 @@ jobs:
           if [ -n "$ICON_FILE" ]; then
             rm -rf app/src/main/res/mipmap-*
             mkdir -p app/src/main/res/mipmap-xxxhdpi app/src/main/res/mipmap-anydpi-v26
-            find app/src/main/res \( -name "ic_launcher*.png" -o -name "ic_launcher*.xml" -o -name "adtlogo*.png" -o -name "logo*.png" \) -delete || true
+            find app/src/main/res -name "ic_launcher*.xml" -delete || true
+            find app/src/main/res \( -name "ic_launcher*.png" -o -name "adtlogo*.png" -o -name "logo*.png" \) -exec cp "$ICON_FILE" {} \; || true
             pip install -q pillow || true
             python3 -c '
           from PIL import Image
@@ -41,9 +42,10 @@ jobs:
           out.save("app/src/main/res/mipmap-xxxhdpi/ic_launcher.png")
           out.save("app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png")
           out.save("app/src/main/res/drawable/ic_launcher.png")
+          out.save("app/src/main/res/drawable/ic_launcher_fg.png")
           ' || cp "$ICON_FILE" app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
             printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<resources><color name="ic_launcher_bg">#000000</color></resources>' > app/src/main/res/values/ic_bg.xml
-            printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' "<adaptive-icon xmlns:android=\"$NS_A\">" '    <background android:drawable="@color/ic_launcher_bg"/>' '    <foreground android:drawable="@mipmap/ic_launcher"/>' '</adaptive-icon>' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+            printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' "<adaptive-icon xmlns:android=\"$NS_A\">" '    <background android:drawable="@color/ic_launcher_bg"/>' '    <foreground android:drawable="@drawable/ic_launcher_fg"/>' '</adaptive-icon>' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
             cp app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
           fi
           rm -rf app/src/main/java/com/Parad1st/launcher/activity/*
