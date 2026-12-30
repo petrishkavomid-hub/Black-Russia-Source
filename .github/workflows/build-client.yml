@@ -13,13 +13,13 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Patch Ready APK with apktool aapt2
+      - name: Patch Manifest Only with apktool -r
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           sudo apt-get update && sudo apt-get install -y apktool
           gh release download latest --repo "${{ github.repository }}" --pattern "app-debug.apk" -O raw.apk
-          apktool d -f raw.apk -o unpacked
+          apktool d -r -f raw.apk -o unpacked
           sed -i 's/android:testOnly="true"//g' unpacked/AndroidManifest.xml
           sed -i 's/android:label="[^"]*"/android:label="Северная Россия"/g' unpacked/AndroidManifest.xml
           python3 - << 'EOF'
@@ -40,7 +40,7 @@ jobs:
                   ET.SubElement(inf, "category", {ns + "name": "android.intent.category.LAUNCHER"})
           tree.write("unpacked/AndroidManifest.xml", encoding="utf-8", xml_declaration=True)
           EOF
-          apktool b --use-aapt2 unpacked -o rebuilt.apk
+          apktool b unpacked -o rebuilt.apk
           keytool -genkeypair -v -keystore /tmp/client.keystore -alias severnaya -keyalg RSA -keysize 2048 -validity 10000 -storepass severnaya2027 -keypass severnaya2027 -dname "CN=SevernayaRussia,O=Severnaya,C=RU"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -name "zipalign" | sort -V | tail -n 1)
@@ -53,3 +53,4 @@ jobs:
           files: severnaya-client.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
