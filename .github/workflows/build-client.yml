@@ -50,6 +50,28 @@ jobs:
         run: |
           cp -r "Jni source" /tmp/jni_build
           rm -rf /tmp/jni_build/obj /tmp/jni_build/libs
+          python3 - << 'EOF'
+          import os, re
+          hdrs = {}
+          for root, _, files in os.walk("/tmp/jni_build/jni"):
+              for fn in files:
+                  hdrs[fn.lower()] = fn
+          for root, _, files in os.walk("/tmp/jni_build/jni"):
+              for fn in files:
+                  if fn.endswith((".cpp", ".c", ".h", ".hpp")):
+                      fp = os.path.join(root, fn)
+                      txt = open(fp, "r", encoding="utf-8", errors="ignore").read()
+                      def repl(m):
+                          inc = m.group(1)
+                          base = os.path.basename(inc)
+                          if base.lower() in hdrs and hdrs[base.lower()] != base:
+                              fixed = inc[:-len(base)] + hdrs[base.lower()]
+                              return f'#include "{fixed}"'
+                          return m.group(0)
+                      ntxt = re.sub(r'#include\s+"([^"]+)"', repl, txt)
+                      if ntxt != txt:
+                          open(fp, "w", encoding="utf-8").write(ntxt)
+          EOF
           NDK_DIR="$ANDROID_HOME/ndk/16.1.4479499"
           "$NDK_DIR/ndk-build" -C /tmp/jni_build/jni -j$(nproc)
           mkdir -p app/src/main/jniLibs
