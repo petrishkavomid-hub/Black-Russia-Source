@@ -20,6 +20,19 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '11'
+      - name: Build libsamp.so from Jni source
+        working-directory: game
+        run: |
+          NDK_BUILD=$(find "$ANDROID_HOME/ndk" -name "ndk-build" | sort -V | tail -n 1)
+          echo "NDK: $NDK_BUILD"
+          mkdir -p /tmp/jni_build
+          cp -r "Jni source/jni" /tmp/jni_build/jni
+          cd /tmp/jni_build
+          "$NDK_BUILD" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=./jni/Android.mk APP_ABI=armeabi-v7a -j4
+          mkdir -p "$GITHUB_WORKSPACE/game/app/src/main/jniLibs/armeabi-v7a"
+          rm -f "$GITHUB_WORKSPACE/game/app/src/main/jniLibs/armeabi-v7a/libsamp.so"
+          cp -f libs/armeabi-v7a/libsamp.so "$GITHUB_WORKSPACE/game/app/src/main/jniLibs/armeabi-v7a/libsamp.so"
+          ls -la "$GITHUB_WORKSPACE/game/app/src/main/jniLibs/armeabi-v7a/"
       - name: Inject Severnaya Launcher UI and Gradle
         working-directory: game
         run: |
