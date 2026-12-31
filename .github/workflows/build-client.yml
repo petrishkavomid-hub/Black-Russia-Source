@@ -28,7 +28,7 @@ jobs:
           mkdir -p /tmp/jni_build
           cp -r "Jni source/jni" /tmp/jni_build/jni
           cd /tmp/jni_build
-          "$NDK_BUILD" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=./jni/Android.mk APP_ABI=armeabi-v7a -j4
+          "$NDK_BUILD" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=./jni/Android.mk APP_ABI=armeabi-v7a APP_STL=c++_static APP_PLATFORM=android-21 -j4
           mkdir -p "$GITHUB_WORKSPACE/game/app/src/main/jniLibs/armeabi-v7a"
           rm -f "$GITHUB_WORKSPACE/game/app/src/main/jniLibs/armeabi-v7a/libsamp.so"
           cp -f libs/armeabi-v7a/libsamp.so "$GITHUB_WORKSPACE/game/app/src/main/jniLibs/armeabi-v7a/libsamp.so"
